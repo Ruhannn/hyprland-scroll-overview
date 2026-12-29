@@ -84,6 +84,8 @@ hl.bind("SUPER + g", function()
 end)
 ```
 
+By default, the overview shows rounded window previews over the desktop wallpaper without status bars or workspace cards. Set `windows_only = false` to show desktop layers and restore workspace wallpaper and shadow options in the overview.
+
 Set `cross_monitor_drag = true` to drag windows between monitors through ScrollOverview and adopt Hyprland move drags when another overview is open. It defaults to `false`. Native adoption uses Hyprland internals; if unavailable, overview-origin cross-monitor dragging still works.
 
 This setting does not affect overview-origin drags with `toggle all` because every overview is already open. Existing multi-monitor commands remain available when it is disabled.

@@ -335,16 +335,7 @@ struct SOverviewPseudoFocusState {
 };
 
 
-static void roundStandaloneWindowPassElements(const PHLWINDOW& window, PHLMONITOR monitor, float renderScale, size_t firstElement) {
-    if (!window || !monitor)
-        return;
-
-    if (Fullscreen::controller()->isFullscreen(window))
-        return;
-
-    const int   rounding      = sc<int>(std::round(window->presentation().rounding() * monitor->m_scale * renderScale));
-    const float roundingPower = window->presentation().roundingPower();
-
+static void roundStandaloneWindowPassElements(const PHLWINDOW& window, int rounding, float roundingPower, size_t firstElement) {
     if (rounding <= 0)
         return;
 
@@ -492,7 +483,7 @@ static void raiseWindowPopups(const PHLWINDOW& window, size_t firstElement) {
     });
 }
 
-static SOverviewWindowMetrics getOverviewWindowMetrics(PHLMONITOR monitor, const PHLWINDOW& window, float renderScale) {
+static SOverviewWindowMetrics getOverviewWindowMetrics(PHLMONITOR monitor, const PHLWINDOW& window, float renderScale, float previewProgress) {
     SOverviewWindowMetrics metrics;
     metrics.renderScale   = renderScale;
     metrics.targetOpacity = getOverviewWindowTargetOpacity(window);
@@ -504,7 +495,8 @@ static SOverviewWindowMetrics getOverviewWindowMetrics(PHLMONITOR monitor, const
     metrics.borderSize              = window->presentation().borderSize();
     metrics.borderPx                = sc<int>(std::round(metrics.borderSize * monitor->m_scale));
     metrics.borderPxScaled          = metrics.borderSize * metrics.pxScale;
-    metrics.roundingBase            = window->presentation().rounding();
+    const auto desktopRounding      = Fullscreen::controller()->isFullscreen(window) ? 0.F : sc<float>(window->presentation().rounding());
+    metrics.roundingBase            = std::lerp(desktopRounding, std::max(desktopRounding, 24.F), previewProgress);
     metrics.roundingPower           = window->presentation().roundingPower();
     metrics.correctionOffset        = metrics.borderSize * (M_SQRT2 - 1) * std::max(2.0 - metrics.roundingPower, 0.0);
     metrics.outerRound              = metrics.roundingBase > 0 ? (metrics.roundingBase + metrics.borderSize) - metrics.correctionOffset : 0.F;
@@ -995,7 +987,7 @@ void renderOverviewWindow(const SRenderParams& params) {
 
     const SOverviewPseudoFocusState pseudoFocusState{params.window, params.pseudoFocusWindow};
     const bool                   fullscreen   = Fullscreen::controller()->isFullscreen(params.window);
-    const SOverviewWindowMetrics metrics      = getOverviewWindowMetrics(params.monitor, params.window, params.renderScale);
+    const SOverviewWindowMetrics metrics      = getOverviewWindowMetrics(params.monitor, params.window, params.renderScale, params.previewProgress);
 
     auto& ctx = g_pHyprRenderer->context();
     SP<SBackdropScope> backdropScope;
@@ -1057,7 +1049,7 @@ void renderOverviewWindow(const SRenderParams& params) {
     scaleOverviewChildSurfaceGeometry(params.window, targetWindowPosition, params.window->sizeAnimation()->value(), firstWindowPassElement);
     if (!usePrecomputedBlur)
         blockOverviewWindowBlurOptimization(params.window, firstWindowPassElement);
-    roundStandaloneWindowPassElements(params.window, params.monitor, params.renderScale, firstWindowPassElement);
+    roundStandaloneWindowPassElements(params.window, metrics.roundingPx, metrics.roundingPower, firstWindowPassElement);
 
     renderOverviewCustomDecorations(params.monitor, params.window, params.workspaceBox ? *params.workspaceBox : CBox{}, params.windowBox, metrics, DECORATION_LAYER_OVER);
     renderOverviewCustomDecorations(params.monitor, params.window, params.workspaceBox ? *params.workspaceBox : CBox{}, params.windowBox, metrics, DECORATION_LAYER_OVERLAY);

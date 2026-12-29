@@ -424,6 +424,7 @@ static void defineConfigValues() {
                                    SIntValueOptions{.min = 0, .max = 1}));
     addValue(makeShared<CIntValue>("plugin:scrolloverview:input:drag_threshold", "overview drag threshold", 10,
                                    SIntValueOptions{.min = 0}));
+    addValue(makeShared<CBoolValue>("plugin:scrolloverview:windows_only", "hide desktop layers and workspace cards in the overview", true));
     addValue(makeShared<CIntValue>("plugin:scrolloverview:wallpaper", "wallpaper mode", 0, SIntValueOptions{.min = 0, .max = 2}));
     addValue(makeShared<CStringValue>("plugin:scrolloverview:wallpaper_layer", "wallpaper layer detection: auto, background, or bottom", Hyprlang::STRING{"auto"}));
     addValue(makeShared<CBoolValue>("plugin:scrolloverview:blur", "blur the overview wallpaper", false));

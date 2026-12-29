@@ -232,7 +232,14 @@ static bool scrollKeybindIsThrottled() {
     return Keybinds::mgr()->m_scrollTimer.getMillis() < ScrollOverview::Config::getValue<int>("binds:scroll_event_delay");
 }
 
+static bool windowsOnly(PHLMONITOR monitor) {
+    return ScrollOverview::Config::getValue<bool>("plugin:scrolloverview:windows_only", monitor);
+}
+
 static bool isTopLayerFocused(PHLMONITOR monitor) {
+    if (!monitor || windowsOnly(monitor))
+        return false;
+
     const auto FOCUSEDSURFACE = g_pSeatManager->m_state.keyboardFocus.lock();
 
     if (!FOCUSEDSURFACE)
@@ -264,7 +271,7 @@ static constexpr const char* OVERVIEW_INSERT_FADE_BEZIER = "scrolloverviewWorksp
 static constexpr const char* OVERVIEW_REMOVE_FADE_BEZIER = "scrolloverviewWorkspaceRemoveFade";
 
 static bool isPointerOnTopLayer(PHLMONITOR monitor) {
-    if (!monitor)
+    if (!monitor || windowsOnly(monitor))
         return false;
 
     const auto MOUSECOORDS = g_pInputManager->getMouseCoordsInternal();
@@ -668,7 +675,7 @@ static CBox getPinnedFloatingOverviewWindowBox(PHLMONITOR monitor, const PHLWIND
     const float RESERVEDBOTTOM = std::max(0.F, sc<float>((FULLBOX.y + FULLBOX.height) - (WORKBOX.y + WORKBOX.height))) * MONITORSCALE;
 
     const auto WORKSPACEGAP       = sc<float>(ScrollOverview::Config::getWorkspaceGap(monitor)) * MONITORSCALE;
-    const auto RESERVEDWIDTH      = RIGHT ? RESERVEDRIGHT : RESERVEDLEFT;
+    const auto RESERVEDWIDTH      = windowsOnly(monitor) ? 0.F : (RIGHT ? RESERVEDRIGHT : RESERVEDLEFT);
     const auto CALCULATEDWIDTH    = std::max(1.F, sc<float>((MONITORW - MONITORW * targetOverviewScale) / 2.F - 2.F * WORKSPACEGAP - RESERVEDWIDTH));
     const auto CALCULATEDSCALE    = CALCULATEDWIDTH / sc<float>(WINDOWSIZE.x);
     const auto WINDOWRENDERSCALE  = std::min(1.F, std::max(CALCULATEDSCALE, targetOverviewScale));
@@ -680,8 +687,9 @@ static CBox getPinnedFloatingOverviewWindowBox(PHLMONITOR monitor, const PHLWIND
     if (renderScale)
         *renderScale = CURRENTRENDERSCALE;
 
-    const float X = RIGHT ? MONITORW - TARGETWIDTH - WORKSPACEGAP - RESERVEDRIGHT : WORKSPACEGAP + RESERVEDLEFT;
-    const float Y = BOTTOM ? MONITORH - TARGETHEIGHT - WORKSPACEGAP - RESERVEDBOTTOM : WORKSPACEGAP + RESERVEDTOP;
+    const float X = RIGHT ? MONITORW - TARGETWIDTH - WORKSPACEGAP - RESERVEDWIDTH : WORKSPACEGAP + RESERVEDWIDTH;
+    const auto VERTICALINSET = windowsOnly(monitor) ? 0.F : (BOTTOM ? RESERVEDBOTTOM : RESERVEDTOP);
+    const float Y = BOTTOM ? MONITORH - TARGETHEIGHT - WORKSPACEGAP - VERTICALINSET : WORKSPACEGAP + VERTICALINSET;
 
     CBox box = {{X, Y}, {TARGETWIDTH, TARGETHEIGHT}};
 
@@ -4162,7 +4170,7 @@ void CScrollOverview::forceWindowVisible(PHLWINDOW window) {
 }
 
 void CScrollOverview::forceLayersAboveFullscreen() {
-    if (!pMonitor)
+    if (!pMonitor || windowsOnly(pMonitor.lock()))
         return;
 
     for (const auto LAYER : {ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY}) {
@@ -4710,6 +4718,7 @@ void CScrollOverview::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, con
         .selected             = closeOnWindow == window,
         .dragged              = dragged,
         .pseudoFocusWindow    = PSEUDOFOCUSWINDOW,
+        .previewProgress      = windowsOnly(monitor) ? std::clamp((1.F - scale->value()) / (1.F - ScrollOverview::Config::getScale(monitor)), 0.F, 1.F) : 0.F,
     });
 }
 
@@ -5638,9 +5647,10 @@ void CScrollOverview::render() {
         lastOverviewBlurViewOffset = VIEWOFFSET;
     }
 
-    const auto WALLPAPERMODE = ScrollOverview::Config::getWallpaperMode(pMonitor.lock());
+    const bool WINDOWSONLY   = windowsOnly(MONITOR);
+    const auto WALLPAPERMODE = WINDOWSONLY ? 0 : ScrollOverview::Config::getWallpaperMode(MONITOR);
 
-    if (ScrollOverview::Config::getBlur(pMonitor.lock()) && WALLPAPERMODE != 1) {
+    if (ScrollOverview::Config::getBlur(MONITOR) && WALLPAPERMODE != 1) {
         updateBackdropBlurCache(MONITOR, WALLPAPERMODE, NOW);
         if (backdropBlurFB && backdropBlurFB->isAllocated() && backdropBlurFB->getTexture())
             renderBackdropBlurCache(MONITOR);
@@ -5653,11 +5663,12 @@ void CScrollOverview::render() {
 
     Event::bus()->m_events.render.stage.emit(Event::SRenderStageEvent{.stage = RENDER_POST_WALLPAPER, .monitor = MONITOR, .context = g_pHyprRenderer->context()});
 
-    for (size_t workspaceIdx = 0; workspaceIdx < images.size(); ++workspaceIdx) {
-        renderWorkspaceBackground(MONITOR, workspaceIdx, ACTIVEIDX, PITCH, SCALE, WALLPAPERMODE, NOW);
+    if (!WINDOWSONLY) {
+        for (size_t workspaceIdx = 0; workspaceIdx < images.size(); ++workspaceIdx)
+            renderWorkspaceBackground(MONITOR, workspaceIdx, ACTIVEIDX, PITCH, SCALE, WALLPAPERMODE, NOW);
     }
 
-    if (workspaceInsertTransition.active && !workspaceInsertTransition.transitionFadeIn) {
+    if (!WINDOWSONLY && workspaceInsertTransition.active && !workspaceInsertTransition.transitionFadeIn) {
         const auto GHOSTALPHA   = 1.F - std::clamp(workspaceInsertFadeProgress->value(), 0.F, 1.F);
         const auto GHOSTOFFSET = workspaceInsertTransition.transitionOldRelativeOffset * SCALE * MONITOR->m_scale;
         const auto GHOSTBOX     = getOverviewWorkspaceBox(MONITOR, SCALE, viewOffset->value(), GHOSTOFFSET, layout);
@@ -5688,12 +5699,13 @@ void CScrollOverview::render() {
     renderDraggedWindow(MONITOR, ACTIVEIDX, PITCH, SCALE, NOW);
     renderPinnedFloatingWindows(MONITOR, SCALE, NOW);
 
-    for (const auto LAYER : {ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY}) {
-        for (auto const& ls : MONITOR->m_layerSurfaceLayers[LAYER]) {
-            if (!Desktop::View::validMapped(ls.lock()))
-                continue;
-
-            g_pHyprRenderer->renderLayer(g_pHyprRenderer->context(), ls.lock(), MONITOR, NOW);
+    if (!WINDOWSONLY) {
+        for (const auto LAYER : {ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY}) {
+            for (const auto& layerRef : MONITOR->m_layerSurfaceLayers[LAYER]) {
+                const auto layer = layerRef.lock();
+                if (Desktop::View::validMapped(layer))
+                    g_pHyprRenderer->renderLayer(g_pHyprRenderer->context(), layer, MONITOR, NOW);
+            }
         }
     }
 

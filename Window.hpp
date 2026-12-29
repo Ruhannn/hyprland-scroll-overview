@@ -23,6 +23,7 @@ struct SRenderParams {
     bool                  selected             = false;
     bool                  dragged              = false;
     PHLWINDOW             pseudoFocusWindow;
+    float                 previewProgress      = 0.F;
 };
 
 void renderOverviewWindow(const SRenderParams& params);

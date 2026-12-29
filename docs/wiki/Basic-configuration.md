@@ -1,4 +1,4 @@
-The configuration below is a good starting point for most users. It provides a balanced overview layout with workspace spacing, both wallpaper layers, blur, shadows, and a `SUPER + g` keybind that toggles the overview on all monitors. Adjust the individual values to match your workflow and visual preferences.
+The configuration below sets workspace spacing, adds blur, and binds `SUPER + g` to toggle the overview on all monitors. Set `windows_only = false` to show the status bar, workspace wallpapers, and workspace shadows again.
 
 ## Configuration
 
@@ -38,6 +38,7 @@ end)
 | layout | string | overview layout: `vertical`, `horizontal`, or `auto`; auto uses horizontal on portrait monitors and vertical on landscape monitors | `vertical` |
 | cross_monitor_drag | bool | enable cross-monitor overview dragging and Hyprland move-drag adoption; does not affect `open all`, `toggle all`, or manually opened overviews | `false` |
 | submap_name | string | name of the [keybind submap](Keybind-submap.md) that the overview activates while it is open; global only, cannot be set per monitor | `scrolloverview` |
+| windows_only | bool | show rounded window previews over the desktop wallpaper, without status bars, desktop widgets, or workspace cards | `true` |
 | wallpaper | int | wallpaper mode: `0` global only, `1` per-workspace only, `2` both | `0` |
 | wallpaper_layer | string | which layer holds the wallpaper: `auto` detects a full-screen surface without an exclusive zone on `BACKGROUND` or `BOTTOM`; `background` or `bottom` restricts detection to that layer | `auto` |
 | blur | bool | blur the main overview wallpaper without blurring workspace wallpapers | `false` |
