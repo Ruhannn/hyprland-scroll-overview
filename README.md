@@ -84,7 +84,7 @@ hl.bind("SUPER + g", function()
 end)
 ```
 
-By default, the overview shows rounded window previews over the desktop wallpaper without status bars or workspace cards. Set `windows_only = false` to show desktop layers and restore workspace wallpaper and shadow options in the overview.
+The status bar stays visible in the overview. By default, rounded window previews appear without workspace cards. Set `windows_only = false` to restore workspace wallpaper, desktop widgets, and workspace shadows.
 
 Set `cross_monitor_drag = true` to drag windows between monitors through ScrollOverview and adopt Hyprland move drags when another overview is open. It defaults to `false`. Native adoption uses Hyprland internals; if unavailable, overview-origin cross-monitor dragging still works.
 
